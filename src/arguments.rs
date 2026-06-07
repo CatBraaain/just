@@ -1,7 +1,7 @@
 use {
   super::*,
   clap::{
-    ArgAction, Args, Parser,
+    ArgAction, ArgGroup, Args, Parser,
     builder::{
       FalseyValueParser, Styles,
       styling::{AnsiColor, Effects},
@@ -15,6 +15,7 @@ use {
   author = env!("CARGO_PKG_AUTHORS"),
   bin_name = env!("CARGO_PKG_NAME"),
   name = env!("CARGO_PKG_NAME"),
+  group(ArgGroup::new("format_mode").args(["fmt", "fmt_stdin"])),
   styles = Styles::styled()
     .error(AnsiColor::Red.on_default() | Effects::BOLD)
     .header(AnsiColor::Yellow.on_default() | Effects::BOLD)
@@ -56,10 +57,10 @@ pub struct Arguments {
   )]
   pub(crate) ceiling: Option<PathBuf>,
   #[arg(
-    help = "Run `--fmt` in 'check' mode. Exits with 0 if justfile is formatted correctly. \
-            Exits with 1 and prints a diff if formatting is required.",
+    help = "Run `--fmt` or `--fmt-stdin` in 'check' mode. Exits with 0 if justfile is formatted \
+            correctly. Exits with 1 and prints a diff if formatting is required.",
     long,
-    requires = "fmt"
+    requires = "format_mode"
   )]
   pub(crate) check: bool,
   #[arg(
@@ -393,6 +394,13 @@ pub(crate) struct Subcommand {
     long,
   )]
   pub(crate) fmt: bool,
+  #[arg(
+    alias = "format-stdin",
+    help = "Format justfile from stdin and print to stdout",
+    help_heading = Self::HEADING,
+    long,
+  )]
+  pub(crate) fmt_stdin: bool,
   #[arg(
     help = "List recipe groups",
     help_heading = Self::HEADING,

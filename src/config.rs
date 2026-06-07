@@ -198,6 +198,8 @@ impl Config {
       })
     } else if arguments.subcommand.fmt {
       Ok(Subcommand::Format)
+    } else if arguments.subcommand.fmt_stdin {
+      Ok(Subcommand::FormatStdin)
     } else if arguments.subcommand.groups {
       Ok(Subcommand::Groups)
     } else if arguments.subcommand.init {

@@ -74,6 +74,7 @@ mod explain;
 mod export;
 mod fallback;
 mod format;
+mod format_stdin;
 mod format_string;
 mod function_definitions;
 mod functions;

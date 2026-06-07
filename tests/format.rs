@@ -7,7 +7,7 @@ fn check_without_fmt() {
     .justfile("")
     .stderr_regex(
       "error: the following required arguments were not provided:
-  --fmt
+  <--fmt|--fmt-stdin>
 (.|\\n)+",
     )
     .status(2);

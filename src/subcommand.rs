@@ -34,6 +34,7 @@ pub(crate) enum Subcommand {
     path: Modulepath,
   },
   Format,
+  FormatStdin,
   Groups,
   Init,
   List {
@@ -83,6 +84,10 @@ impl Subcommand {
       _ => {}
     }
 
+    if matches!(self, FormatStdin) {
+      return Self::format_stdin(config, loader);
+    }
+
     let search = Search::search(config)?;
 
     if matches!(self, Edit) {
@@ -117,7 +122,14 @@ impl Subcommand {
       Summary => Self::summary(config, justfile),
       Usage { path } => Self::usage(config, justfile, path)?,
       Variables => Self::variables(justfile),
-      Changelog | Completions { .. } | Edit | Format | Init | Man | Request { .. } => {
+      Changelog
+      | Completions { .. }
+      | Edit
+      | Format
+      | FormatStdin
+      | Init
+      | Man
+      | Request { .. } => {
         unreachable!()
       }
     }
@@ -390,42 +402,14 @@ impl Subcommand {
 
     let (path, src) = loader.load(config, root, &search.justfile)?;
 
-    let ast = Parser::parse_source(
-      &mut Numerator::new(),
-      path,
-      &Source::root(&search.justfile),
-      src,
-    )?;
-
-    let formatted = ast
-      .color_display(config.color.use_color(UseColor::Never))
-      .to_string();
+    let formatted = Self::format_source(config, path, src)?;
 
     if formatted == src {
       return Ok(());
     }
 
     if config.check {
-      if !config.verbosity.quiet() {
-        use similar::{ChangeTag, TextDiff};
-
-        let diff = TextDiff::configure()
-          .algorithm(similar::Algorithm::Patience)
-          .diff_lines(src, &formatted);
-
-        for op in diff.ops() {
-          for change in diff.iter_changes(op) {
-            let (symbol, color) = match change.tag() {
-              ChangeTag::Delete => ("-", config.color.stdout().diff_deleted()),
-              ChangeTag::Equal => (" ", config.color.stdout()),
-              ChangeTag::Insert => ("+", config.color.stdout().diff_added()),
-            };
-
-            print!("{}{symbol}{change}{}", color.prefix(), color.suffix());
-          }
-        }
-      }
-
+      Self::print_diff(config, src, &formatted);
       Err(Error::FormatCheckFoundDiff)
     } else {
       fs::write(&search.justfile, formatted).map_err(|io_error| Error::WriteJustfile {
@@ -438,6 +422,61 @@ impl Subcommand {
       }
 
       Ok(())
+    }
+  }
+
+  fn format_stdin<'src>(config: &Config, loader: &'src Loader) -> RunResult<'src> {
+    let (path, src) = loader.load_stdin()?;
+
+    let formatted = Self::format_source(config, path, src)?;
+
+    if config.check {
+      if formatted == src {
+        return Ok(());
+      }
+      Self::print_diff(config, src, &formatted);
+      Err(Error::FormatCheckFoundDiff)
+    } else {
+      print!("{formatted}");
+      Ok(())
+    }
+  }
+
+  fn format_source<'src>(
+    config: &Config,
+    path: &'src Path,
+    src: &'src str,
+  ) -> RunResult<'src, String> {
+    let ast = Parser::parse_source(&mut Numerator::new(), path, &Source::root(path), src)?;
+
+    Ok(
+      ast
+        .color_display(config.color.use_color(UseColor::Never))
+        .to_string(),
+    )
+  }
+
+  fn print_diff(config: &Config, src: &str, formatted: &str) {
+    if config.verbosity.quiet() {
+      return;
+    }
+
+    use similar::{ChangeTag, TextDiff};
+
+    let diff = TextDiff::configure()
+      .algorithm(similar::Algorithm::Patience)
+      .diff_lines(src, formatted);
+
+    for op in diff.ops() {
+      for change in diff.iter_changes(op) {
+        let (symbol, color) = match change.tag() {
+          ChangeTag::Delete => ("-", config.color.stdout().diff_deleted()),
+          ChangeTag::Equal => (" ", config.color.stdout()),
+          ChangeTag::Insert => ("+", config.color.stdout().diff_added()),
+        };
+
+        print!("{}{symbol}{change}{}", color.prefix(), color.suffix());
+      }
     }
   }
 
@@ -833,6 +872,7 @@ impl Subcommand {
       | Self::Dump { .. }
       | Self::Edit
       | Self::Format
+      | Self::FormatStdin
       | Self::Init
       | Self::Man
       | Self::Summary

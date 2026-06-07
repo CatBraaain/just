@@ -30,4 +30,14 @@ impl Loader {
 
     Ok((self.paths.alloc(relative.into()), self.srcs.alloc(src)))
   }
+
+  pub(crate) fn load_stdin<'src>(&'src self) -> RunResult<'src, (&'src Path, &'src str)> {
+    let path = PathBuf::from("<stdin>");
+    let src = io::read_to_string(io::stdin()).map_err(|io_error| Error::Load {
+      path: path.clone(),
+      io_error,
+    })?;
+
+    Ok((self.paths.alloc(path), self.srcs.alloc(src)))
+  }
 }

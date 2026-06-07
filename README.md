@@ -4322,6 +4322,18 @@ Invoking `just --fmt --check` runs `--fmt` in check mode. Instead of
 overwriting the `justfile`, `just` will exit with an exit code of 0 if it is
 formatted correctly, and will exit with 1 and print a diff if it is not.
 
+You can format a justfile from stdin with `--fmt-stdin`. It reads from standard
+input and writes the formatted result to standard output, without searching for
+or overwriting any files. This is useful for editor integration and pipelines.
+
+```console
+$ cat justfile | just --fmt-stdin
+$ just --fmt-stdin --check < justfile
+```
+
+`--fmt-stdin` can be combined with `--check` to check formatting without
+modifying files.
+
 You can use the `--dump` command to output a formatted version of the
 `justfile` to stdout:
 
